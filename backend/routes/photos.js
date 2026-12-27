@@ -1,11 +1,24 @@
 const express = require('express');
 const router = express.Router();
+const { Op } = require('sequelize');
 const { body, validationResult } = require('express-validator');
 const { Photo, User, Album } = require('../models');
 const auth = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const fs = require('fs');
 const path = require('path');
+const s3 = require('../config/s3');
+const { getUserStorageStats, resolveDefaultFolderId } = require('../utils/storage');
+
+async function addDownloadUrl(photo) {
+  const data = photo.toJSON ? photo.toJSON() : { ...photo };
+  if (process.env.USE_S3 === 'true' && data.filepath) {
+    const urls = await s3.resolvePhotoUrls(data.filepath);
+    data.filepath = urls.filepath;
+    data.thumbnailUrl = urls.thumbnailUrl;
+  }
+  return data;
+}
 
 // Get all photos (public or user's own)
 router.get('/', auth, async (req, res) => {
@@ -13,30 +26,36 @@ router.get('/', auth, async (req, res) => {
     const { page = 1, limit = 20, search, userId } = req.query;
     const offset = (page - 1) * limit;
 
-    const where = {};
-    
+    const conditions = [{ deletedAt: null }];
+
     // If userId is specified, get that user's photos, otherwise get all public photos
     if (userId) {
-      where.userId = userId;
+      conditions.push({ userId });
       // Only show private photos if it's the current user is logined
       if (parseInt(userId) !== req.user.id) {
-        where.isPublic = true;
+        conditions.push({ isPublic: true });
       }
     } else {
       // Show all public photos plus current user's private photos 
-      where[require('sequelize').Op.or] = [
-        { isPublic: true },
-        { userId: req.user.id }
-      ];
+      conditions.push({
+        [Op.or]: [
+          { isPublic: true },
+          { userId: req.user.id }
+        ]
+      });
     }
 
     if (search) {
-      where[require('sequelize').Op.or] = [
-        { title: { [require('sequelize').Op.like]: `%${search}%` } },
-        { description: { [require('sequelize').Op.like]: `%${search}%` } },
-        { tags: { [require('sequelize').Op.like]: `%${search}%` } }
-      ];
+      conditions.push({
+        [Op.or]: [
+          { title: { [Op.like]: `%${search}%` } },
+          { description: { [Op.like]: `%${search}%` } },
+          { tags: { [Op.like]: `%${search}%` } }
+        ]
+      });
     }
+
+    const where = { [Op.and]: conditions };
 
     const { count, rows: photos } = await Photo.findAndCountAll({
       where,
@@ -57,8 +76,10 @@ router.get('/', auth, async (req, res) => {
       offset: parseInt(offset)
     });
 
+    const photosWithUrls = await Promise.all(photos.map(addDownloadUrl));
+
     res.json({
-      photos,
+      photos: photosWithUrls,
       pagination: {
         total: count,
         page: parseInt(page),
@@ -90,7 +111,7 @@ router.get('/:id', auth, async (req, res) => {
       ]
     });
 
-    if (!photo) {
+    if (!photo || photo.deletedAt) {
       return res.status(404).json({ error: 'Photo not found' });
     }
 
@@ -99,7 +120,7 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    res.json({ photo });
+    res.json({ photo: await addDownloadUrl(photo) });
   } catch (error) {
     console.error('Get photo error:', error);
     res.status(500).json({ error: 'Server error' });
@@ -113,6 +134,7 @@ router.post('/', auth, upload.single('photo'), [
   body('tags').optional().trim(),
   body('isPublic').optional().isBoolean()
 ], async (req, res) => {
+  let storedFilepath;
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -127,15 +149,42 @@ router.post('/', auth, upload.single('photo'), [
       return res.status(400).json({ error: 'Photo file is required' });
     }
 
+    if (!upload.validateFileSignature(req.file.path, req.file.originalname)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ error: 'Invalid file signature' });
+    }
+
+    const stats = await getUserStorageStats(req.user.id, req.user.storageQuotaBytes);
+    if (stats.usedBytes + (req.file.size || 0) > stats.quotaBytes) {
+      fs.unlinkSync(req.file.path);
+      return res.status(413).json({ error: 'Storage quota exceeded' });
+    }
+
     const { title, description, tags, isPublic, albumId } = req.body;
+    const category = upload.detectCategory(req.file.mimetype, req.file.originalname);
+    const folderId = await resolveDefaultFolderId(req.user.id, category);
+    storedFilepath = req.file.path;
+
+    if (process.env.USE_S3 === 'true') {
+      const key = `uploads/${req.file.filename}`;
+      storedFilepath = await s3.uploadObject(
+        key,
+        fs.readFileSync(req.file.path),
+        req.file.mimetype
+      );
+      fs.unlinkSync(req.file.path);
+    }
 
     const photo = await Photo.create({
       title,
+      originalName: req.file.originalname,
       description,
       filename: req.file.filename,
-      filepath: req.file.path,
+      filepath: storedFilepath,
       filesize: req.file.size,
       mimetype: req.file.mimetype,
+      category,
+      folderId,
       userId: req.user.id,
       tags,
       isPublic: isPublic !== undefined ? isPublic : true,
@@ -159,12 +208,20 @@ router.post('/', auth, upload.single('photo'), [
 
     res.status(201).json({
       message: 'Photo uploaded successfully',
-      photo: photoWithUser
+      photo: await addDownloadUrl(photoWithUser)
     });
   } catch (error) {
-    // Delete uploaded file if database operation fails
     if (req.file) {
-      fs.unlinkSync(req.file.path);
+      if (storedFilepath && storedFilepath.startsWith('s3://')) {
+        try {
+          await s3.deleteObject(storedFilepath);
+        } catch (cleanupError) {
+          console.error('Failed to remove uploaded S3 object:', cleanupError);
+        }
+      }
+      if (fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
     }
     console.error('Upload photo error:', error);
     res.status(500).json({ error: 'Server error during upload' });
@@ -186,7 +243,7 @@ router.put('/:id', auth, [
 
     const photo = await Photo.findByPk(req.params.id);
 
-    if (!photo) {
+    if (!photo || photo.deletedAt) {
       return res.status(404).json({ error: 'Photo not found' });
     }
 
@@ -215,7 +272,7 @@ router.put('/:id', auth, [
 
     res.json({
       message: 'Photo updated successfully',
-      photo: updatedPhoto
+      photo: await addDownloadUrl(updatedPhoto)
     });
   } catch (error) {
     console.error('Update photo error:', error);
@@ -228,7 +285,7 @@ router.delete('/:id', auth, async (req, res) => {
   try {
     const photo = await Photo.findByPk(req.params.id);
 
-    if (!photo) {
+    if (!photo || photo.deletedAt) {
       return res.status(404).json({ error: 'Photo not found' });
     }
 
@@ -237,8 +294,17 @@ router.delete('/:id', auth, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Delete file from filesystem
-    if (fs.existsSync(photo.filepath)) {
+    if (process.env.USE_S3 === 'true') {
+      await s3.deleteObject(photo.filepath);
+      const thumbnailFilepath = s3.getThumbnailFilepath(photo.filepath);
+      if (thumbnailFilepath) {
+        try {
+          await s3.deleteObject(thumbnailFilepath);
+        } catch (thumbErr) {
+          console.error('Failed to delete thumbnail from S3:', thumbErr);
+        }
+      }
+    } else if (fs.existsSync(photo.filepath)) {
       fs.unlinkSync(photo.filepath);
     }
 

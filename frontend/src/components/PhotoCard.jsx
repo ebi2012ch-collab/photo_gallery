@@ -7,7 +7,8 @@ const PhotoCard = ({ photo }) => {
     if (filepath.startsWith('http')) {
       return filepath;
     }
-    return `http://16.16.65.200:5000/${filepath.replace(/\\/g, '/')}`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    return `${apiUrl}/${filepath.replace(/\\/g, '/')}`;
   };
 
   const formatDate = (dateString) => {
@@ -24,7 +25,13 @@ const PhotoCard = ({ photo }) => {
       <div className="card hover:shadow-xl transition-shadow duration-300">
         <div className="aspect-square overflow-hidden bg-gray-200">
           <img
-            src={getImageUrl(photo.filepath)}
+            src={getImageUrl(photo.thumbnailUrl || photo.filepath)}
+            onError={(e) => {
+              const fallback = getImageUrl(photo.filepath);
+              if (e.currentTarget.src !== fallback) {
+                e.currentTarget.src = fallback;
+              }
+            }}
             alt={photo.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"

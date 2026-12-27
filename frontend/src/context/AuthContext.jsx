@@ -4,6 +4,20 @@ import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
 
+const getAuthErrorMessage = (error, fallback) => {
+  const responseMessage = error.response?.data?.error || error.response?.data?.errors?.[0]?.msg;
+  if (responseMessage) {
+    return responseMessage;
+  }
+  if (error.response) {
+    return `Request failed (${error.response.status}). Please try again.`;
+  }
+  if (error.request) {
+    return 'Cannot reach the API. Check that the backend is running and try again.';
+  }
+  return fallback;
+};
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -47,8 +61,7 @@ export const AuthProvider = ({ children }) => {
       toast.success('Login successful!');
       return true;
     } catch (error) {
-      const message = error.response?.data?.error || 'Login failed';
-      toast.error(message);
+      toast.error(getAuthErrorMessage(error, 'Login failed'));
       return false;
     }
   };
@@ -65,8 +78,7 @@ export const AuthProvider = ({ children }) => {
       toast.success('Registration successful!');
       return true;
     } catch (error) {
-      const message = error.response?.data?.error || 'Registration failed';
-      toast.error(message);
+      toast.error(getAuthErrorMessage(error, 'Registration failed'));
       return false;
     }
   };

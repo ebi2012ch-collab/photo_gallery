@@ -1,329 +1,129 @@
-# Photo Gallery Application
+# Photo Gallery — LocalStack Cloud Simulation
 
-A full-stack photo gallery application deployed on AWS, showcasing **React, Node.js, Docker, and cloud architecture skills**.
+A full-stack photo gallery application built with React, Express, Sequelize, and MySQL. The project demonstrates an AWS-style photo-storage workflow locally using Docker Compose and LocalStack. It does **not** deploy to paid AWS services.
 
-**Live Demo:** [http://photo-gallery.eu-north-1.elasticbeanstalk.com](http://photo-gallery.eu-north-1.elasticbeanstalk.com)
+## Project status and verified scope
 
-**Highlights:**
-- Full-stack application with **frontend, backend, database, and cloud deployment**
-- Deployed backend on **AWS EC2** with **Docker**
-- Deployed frontend on **AWS Elastic Beanstalk**
-- Database hosted on **AWS RDS (MySQL/PostgreSQL)**
-- Static assets stored in **AWS S3**
-- Implements **JWT authentication**, secure file uploads, and RESTful API design
+The current verified deployment is local:
 
-## Tech Stack & AWS Skills
+- React/Vite frontend and Express REST API run in Docker.
+- MySQL 8 runs in its own Docker container; it substitutes for RDS as permitted by the course guideline.
+- LocalStack simulates S3, Lambda, IAM, EC2, and CloudWatch Logs.
+- The S3 bucket is private. An upload under `uploads/` invokes the thumbnail Lambda, which writes a JPEG under `thumbnails/uploads/`.
+- EC2, EBS, and the snapshot are LocalStack simulation records only. There is no real EC2 server, EBS disk, public IP, or RDS instance.
 
-- **Frontend:** React 18, TailwindCSS, Vite  
-- **Backend:** Node.js, Express, Sequelize ORM  
-- **Database:** MySQL / PostgreSQL (RDS)  
-- **Cloud & Deployment:** AWS EC2, Elastic Beanstalk, S3, IAM Roles, VPC, Security Groups  
-- **DevOps:** Docker, Environment Variables, Deployment Scripts  
-- **Security:** JWT Authentication, Password Hashing, Input Validation, SQL Injection Protection
+The end-to-end simulation was run successfully on 2026-12-27. It uploaded a PNG through the API, found the matching Lambda log with `"status":"created"`, and downloaded the generated JPEG thumbnail with HTTP 200. The transcript is in [`localstack-simulation-output.txt`](./localstack-simulation-output.txt).
 
+## Main features
 
-##  Features
+- User registration, login, JWT authentication, and profile updates.
+- Photo upload, listing/search, metadata updates, and owner-checked deletion.
+- Albums with photo assignment, cover images, and access controls.
+- Comments and user-managed folders.
+- Multi-file upload, storage summary, favorites, and trash/restore flows.
+- S3-backed photo storage and temporary download URLs when `USE_S3=true`.
+- Event-driven thumbnail processing with Node.js and Jimp.
 
-### Backend (Node.js + Express)
-- **User Authentication**: JWT-based authentication with secure password hashing
-- **Photo Management**: Complete CRUD operations for photos
-- **File Upload**: Multer-based file upload with validation
-- **Database**: MySQL/PostgreSQL support via Sequelize ORM
-- **Security**: Input validation, authentication middleware, and secure file handling
-- **RESTful API**: Well-structured API endpoints
+## Technology and local architecture
 
-### Frontend (React + Vite)
-- **Modern UI**: Built with React 18, TailwindCSS, and Lucide icons
-- **Authentication**: Login and registration with protected routes
-- **Photo Gallery**: Browse all public photos with search functionality
-- **My Photos**: Manage your personal photo collection
-- **Upload**: Upload photos with title, description, and tags
-- **Photo Details**: View, edit, and delete photos
-- **Responsive Design**: Mobile-first responsive design
+| Component | Local implementation |
+| --- | --- |
+| Web client | React 18, Vite, Tailwind CSS |
+| API | Node.js, Express, Sequelize |
+| Database | MySQL 8 in the `db` container |
+| Object storage | LocalStack S3, bucket `photo-gallery-uploads` |
+| Image processing | LocalStack Lambda `photo-gallery-thumbnail` |
+| Identity and permissions | LocalStack IAM roles and policy |
+| Compute/storage demonstration | Simulated LocalStack EC2, EBS volume, and snapshot |
+| Local logs | LocalStack CloudWatch Logs API |
 
-## Achievements
+The browser talks to the API; the API talks to MySQL and S3. S3 object-created events limited to the `uploads/` prefix invoke Lambda. Thumbnails are written under `thumbnails/`, outside the trigger prefix, to prevent recursive invocations. See the [architecture diagram](./diagrams/aws-localstack-architecture.png), [use-case diagram](./diagrams/use-case-diagram.png), and [ER diagram](./diagrams/er-diagram.png).
 
-- Successfully deployed **end-to-end application on AWS Cloud**
-- Practiced **cloud architecture, networking, and security**
-- Implemented **Dockerized backend with RDS and S3 integration**
-- Designed **frontend with responsive UI and secure authentication**
-- Hands-on experience with **AWS EC2, Elastic Beanstalk, S3, IAM Roles**
-- Demonstrates ability to **build, deploy, and maintain cloud-native applications**
+In local development, the frontend sends API requests to its own `/api` origin and Vite proxies them to the backend. Docker Compose sets that proxy target to `http://backend:5000` inside the Compose network, avoiding browser CORS and host-name mismatches.
 
-##  Prerequisites
+## Run on Windows
 
-- Node.js (v16 or higher)
-- MySQL or PostgreSQL database
-- npm or yarn package manager
+### Prerequisites
 
-##  Local Development Setup
+- Docker Desktop running with Linux containers.
+- Docker Compose v2 (`docker compose version`).
+- Node.js 18+ and npm.
+- Windows PowerShell.
 
-### 1. Clone the Repository
+### Start and verify
 
-```bash
-git clone https://github.com/Ahtisham992/photo_gallery.git
+From the repository root:
+
+```powershell
+Set-Location "C:\Users\ebi20\Desktop\cloud project\photo_gallery"
+
+# Package the Lambda dependencies for LocalStack.
+Push-Location .\lambda\thumbnail
+npm ci --omit=dev
+if (Test-Path .\thumbnail-lambda.zip) { Remove-Item .\thumbnail-lambda.zip -Force }
+tar.exe -a -c -f .\thumbnail-lambda.zip index.js package.json node_modules
+npm test
+Pop-Location
+
+# Start services, run the upload/thumbnail check, and save its transcript.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\simulate-localstack.ps1
 ```
 
-### 2. Backend Setup
+The simulation script starts/checks the stack, tests MySQL and HTTP health endpoints, registers a temporary test user, uploads a project PNG through `POST /api/photos`, verifies the private S3 source and generated JPEG, checks the matching Lambda log, and downloads the thumbnail. The script exits nonzero if a required check fails. Review the actual output in [`localstack-simulation-output.txt`](./localstack-simulation-output.txt); a successful run ends with `RESULT: THUMBNAIL CREATED`.
 
-```bash
-cd backend
+### Local endpoints
 
-# Install dependencies
-npm install
+- Frontend: <http://localhost:3000>
+- API health: <http://localhost:5000/api/health>
+- LocalStack edge endpoint: <http://localhost:4566>
+- MySQL: `localhost:3306`, database `photo_gallery`
 
-# Create .env file
-copy .env.example .env
+Check container status with:
 
-# Edit .env file with your database credentials
-# DB_HOST=localhost
-# DB_USER=root
-# DB_PASSWORD=your_password
-# DB_NAME=photo_gallery
-# JWT_SECRET=your_secret_key
-
-# Start the backend server
-npm run dev
+```powershell
+docker compose ps
 ```
 
-The backend will run on `http://localhost:5000`
+Run the API integration suite against the running stack:
 
-// backend running on aws cloud ec2 instance with rds
- http://16.16.65.200:5000
-
-### 3. Frontend Setup
-
-```bash
-cd ../frontend
-
-# Install dependencies
-npm install
-
-# Start the development server
-npm run dev
+```powershell
+npm test --prefix .\backend
 ```
 
-The frontend will run on `http://localhost:3000`
+### Stop the stack
 
-### 4. Database Setup
-
-The application will automatically create the required tables when you start the backend server for the first time. Make sure your MySQL/PostgreSQL server is running and the database exists.
-
-```sql
-CREATE DATABASE photo_gallery;
+```powershell
+docker compose down
 ```
 
-##  Project Structure
+MySQL uses a named data volume. The Compose file sets LocalStack `PERSISTENCE=0`; LocalStack resources and uploaded objects are not guaranteed to survive container recreation, even though a LocalStack data volume is mounted. The initialization script recreates configured resources when LocalStack starts; re-upload test objects to produce fresh execution evidence.
 
-```
-Project/
-├── backend/
-│   ├── config/
-│   │   └── database.js          # Database configuration
-│   ├── middleware/
-│   │   ├── auth.js              # Authentication middleware
-│   │   └── upload.js            # File upload middleware
-│   ├── models/
-│   │   ├── User.js              # User model
-│   │   ├── Photo.js             # Photo model
-│   │   └── index.js             # Model associations
-│   ├── routes/
-│   │   ├── auth.js              # Authentication routes
-│   │   └── photos.js            # Photo CRUD routes
-│   ├── uploads/                 # Uploaded files directory
-│   ├── .env.example             # Environment variables template
-│   ├── Dockerfile               # Docker configuration
-│   ├── package.json
-│   └── server.js                # Express server entry point
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx       # Navigation component
-│   │   │   └── PhotoCard.jsx    # Photo card component
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx  # Authentication context
-│   │   ├── pages/
-│   │   │   ├── Home.jsx         # Gallery page
-│   │   │   ├── Login.jsx        # Login page
-│   │   │   ├── Register.jsx     # Registration page
-│   │   │   ├── MyPhotos.jsx     # User's photos page
-│   │   │   ├── Upload.jsx       # Upload page
-│   │   │   └── PhotoDetail.jsx  # Photo detail page
-│   │   ├── App.jsx              # Main app component
-│   │   ├── main.jsx             # React entry point
-│   │   └── index.css            # Global styles
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
-│   └── tailwind.config.js
-│
-└── README.md
-```
+## Security and deployment boundary
 
-##  API Endpoints
+- The S3 bucket has all four public-access-block settings enabled. Application downloads use temporary presigned URLs.
+- IAM permissions in this simulation are scoped to the project bucket and Lambda logging.
+- Compose credentials and JWT settings are development-only; never use them with real AWS or production data.
+- Do not commit `.env` files, LocalStack auth tokens, or real AWS credentials.
+- This submission intentionally targets LocalStack, not paid AWS. No live AWS endpoints or deployed AWS resources are claimed.
 
-### Authentication
-- `POST /api/auth/register` - Register a new user
-- `POST /api/auth/login` - Login user
-- `GET /api/auth/me` - Get current user
-- `PUT /api/auth/profile` - Update user profile
+## Submission files
 
-### Photos
-- `GET /api/photos` - Get all photos (with pagination and search)
-- `GET /api/photos/:id` - Get single photo
-- `POST /api/photos` - Upload a new photo
-- `PUT /api/photos/:id` - Update photo details
-- `DELETE /api/photos/:id` - Delete photo
+- [`DEPLOYMENT.md`](./DEPLOYMENT.md): Windows setup, run, and troubleshooting instructions.
+- [`localstack-simulation-output.txt`](./localstack-simulation-output.txt): actual successful simulation transcript.
+- [`submission-test-results.txt`](./submission-test-results.txt): actual Lambda and backend test output.
+- [`REPORT.docx`](./REPORT.docx) and [`REPORT.pdf`](./REPORT.pdf): project report and evidence.
+- [`screenshots/`](./screenshots/): application screenshots.
+- [`diagrams/`](./diagrams/): use-case, ER, and local AWS architecture diagrams.
+- [`tools/build-submission-report.py`](./tools/build-submission-report.py): regenerates the report and diagrams (requires `python-docx`, `reportlab`, and `Pillow`).
 
-##  Docker Deployment
+The course guideline also asks for a 5–7 minute demonstration video. The team must record that video; it is not generated by the simulation script.
 
-### Build Backend Docker Image
+## Team
 
-```bash
-cd backend
-docker build -t photo-gallery-backend .
-```
+- Ebinezer Chala — 1085/16
+- Kenenisa Gebi — 1747/16
+- Fediwak Belay — 1231/16
+- Daniel Solomon — 1007/16
+- Nasir Nega — 2156/16
 
-### Run Backend Container
-
-```bash
-docker run -p 5000:5000 \
-  -e DB_HOST=your_db_host \
-  -e DB_USER=your_db_user \
-  -e DB_PASSWORD=your_db_password \
-  -e DB_NAME=photo_gallery \
-  -e JWT_SECRET=your_secret \
-  photo-gallery-backend
-```
-
-##  AWS Deployment Guide
-
-### Prerequisites for AWS Deployment
-
-1. AWS Account
-2. AWS CLI configured
-3. IAM user with appropriate permissions
-
-### Architecture Overview
-
-- **Frontend**: AWS Elastic Beanstalk
-- **Backend**: EC2 with Docker
-- **Database**: Amazon RDS (MySQL/PostgreSQL)
-- **Storage**: Amazon S3 for photo uploads
-- **Security**: VPC, Security Groups, IAM Roles
-
-### Step-by-Step AWS Deployment
-
-#### 1. Database Setup (RDS)
-
-1. Create RDS MySQL instance
-2. Configure security group to allow EC2 access
-3. Note down the endpoint, username, and password
-
-#### 2. S3 Bucket Setup
-
-1. Create S3 bucket for photo storage
-2. Configure bucket policy for public read access (for public photos)
-3. Enable CORS if needed
-
-#### 3. Backend Deployment (EC2)
-
-1. Launch EC2 instance (Amazon Linux 2)
-2. Install Docker on EC2
-3. Configure Security Group (allow ports 22, 5000)
-4. Create IAM role with S3 and RDS access
-5. Deploy Docker container with environment variables
-
-```bash
-# On EC2 instance
-docker run -d -p 5000:5000 \
-  -e DB_HOST=your-rds-endpoint \
-  -e DB_USER=admin \
-  -e DB_PASSWORD=your_password \
-  -e DB_NAME=photo_gallery \
-  -e JWT_SECRET=your_secret \
-  -e USE_S3=true \
-  -e S3_BUCKET_NAME=your-bucket \
-  -e AWS_REGION=us-east-1 \
-  --restart unless-stopped \
-  photo-gallery-backend
-```
-
-#### 4. Frontend Deployment (Elastic Beanstalk)
-
-1. Build the frontend:
-```bash
-cd frontend
-npm run build
-```
-
-2. Create Elastic Beanstalk application
-3. Upload the `build` folder
-4. Configure environment variables (API endpoint)
-
-### Environment Variables for Production
-
-#### Backend (.env)
-```
-NODE_ENV=production
-PORT=5000
-DB_HOST=your-rds-endpoint.rds.amazonaws.com
-DB_USER=admin
-DB_PASSWORD=your_secure_password
-DB_NAME=photo_gallery
-JWT_SECRET=your_very_secure_jwt_secret
-USE_S3=true
-S3_BUCKET_NAME=your-photo-bucket
-AWS_REGION=us-east-1
-```
-
-#### Frontend
-Update API endpoint in production build to point to EC2 public IP or domain.
-
-##  Security Best Practices
-
-- ✅ JWT tokens for authentication
-- ✅ Password hashing with bcrypt
-- ✅ Input validation on all endpoints
-- ✅ File type and size validation
-- ✅ SQL injection protection via Sequelize ORM
-- ✅ CORS configuration
-- ✅ Environment variables for sensitive data
-- ✅ Security groups for network isolation
-- ✅ IAM roles for AWS resource access
-
-##  Testing the Application
-
-### Register a New User
-1. Navigate to `http://localhost:3000/register`
-2. Fill in the registration form
-3. Submit to create account
-
-### Upload Photos
-1. Login to your account
-2. Click "Upload" in navigation
-3. Select an image file
-4. Add title, description, and tags
-5. Submit to upload
-
-### Browse Gallery
-1. View all public photos on the home page
-2. Search photos by title, description, or tags
-3. Click on a photo to view details
-
-##  Contributing
-
-This project is for educational purposes as part of a Cloud Computing course.
-
-##  License
-![Node.js](https://img.shields.io/badge/Node.js-v16-green)
-![React](https://img.shields.io/badge/React-18-blue)
-![License](https://img.shields.io/badge/License-MIT-yellow)
-ISC
-
-##  Team Members
-
-- Muhammad Ahtisham (22i-2690)
-- Anhar Munir (22i-2481)
-- Usman Ghani (22i-8796)
+Individual task allocations have not yet been verified by the team. The report marks this explicitly rather than inventing contributions; confirm and complete the contribution table before submission.

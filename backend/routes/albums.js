@@ -3,6 +3,31 @@ const router = express.Router();
 const { body, validationResult } = require('express-validator');
 const { Album, Photo, User } = require('../models');
 const auth = require('../middleware/auth');
+const s3 = require('../config/s3');
+
+async function addAlbumDownloadUrls(album) {
+  const data = album.toJSON ? album.toJSON() : { ...album };
+  if (process.env.USE_S3 !== 'true') {
+    return data;
+  }
+
+  if (data.coverPhoto?.filepath) {
+    const urls = await s3.resolvePhotoUrls(data.coverPhoto.filepath);
+    data.coverPhoto.filepath = urls.filepath;
+    data.coverPhoto.thumbnailUrl = urls.thumbnailUrl;
+  }
+  if (Array.isArray(data.photos)) {
+    data.photos = await Promise.all(data.photos.map(async photo => {
+      if (photo.filepath) {
+        const urls = await s3.resolvePhotoUrls(photo.filepath);
+        photo.filepath = urls.filepath;
+        photo.thumbnailUrl = urls.thumbnailUrl;
+      }
+      return photo;
+    }));
+  }
+  return data;
+}
 
 // Get all albums (public or user's own)
 router.get('/', auth, async (req, res) => {
@@ -46,12 +71,12 @@ router.get('/', auth, async (req, res) => {
     });
 
     // Add photo count to each album
-    const albumsWithCount = albums.map(album => {
-      const albumData = album.toJSON();
+    const albumsWithCount = await Promise.all(albums.map(async album => {
+      const albumData = await addAlbumDownloadUrls(album);
       albumData.photoCount = albumData.photos ? albumData.photos.length : 0;
       delete albumData.photos; // Remove photos array, keep only count
       return albumData;
-    });
+    }));
 
     res.json({ albums: albumsWithCount });
   } catch (error) {
@@ -96,7 +121,7 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    res.json({ album });
+    res.json({ album: await addAlbumDownloadUrls(album) });
   } catch (error) {
     console.error('Get album error:', error);
     res.status(500).json({ error: 'Server error' });
@@ -206,7 +231,7 @@ router.put('/:id', auth, [
 
     res.json({
       message: 'Album updated successfully',
-      album: updatedAlbum
+      album: await addAlbumDownloadUrls(updatedAlbum)
     });
   } catch (error) {
     console.error('Update album error:', error);

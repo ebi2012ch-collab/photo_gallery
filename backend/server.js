@@ -7,13 +7,21 @@ const { sequelize } = require('./models');
 const authRoutes = require('./routes/auth');
 const photoRoutes = require('./routes/photos');
 const albumRoutes = require('./routes/albums');
+const commentRoutes = require('./routes/comments');
+const folderRoutes = require('./routes/folders');
+const storageRoutes = require('./routes/storage');
+const fileRoutes = require('./routes/files');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
+  : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
 app.use(cors({
-  origin: '*', 
+  origin: allowedOrigins.includes('*') ? '*' : allowedOrigins,
   credentials: true
 }));
 app.use(express.json());
@@ -26,6 +34,10 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/api/auth', authRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/albums', albumRoutes);
+app.use('/api/comments', commentRoutes);
+app.use('/api/folders', folderRoutes);
+app.use('/api/storage', storageRoutes);
+app.use('/api/files', fileRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

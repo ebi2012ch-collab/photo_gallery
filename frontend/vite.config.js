@@ -7,7 +7,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://16.16.65.200:5000',
+        target: process.env.VITE_BACKEND_TARGET || 'http://localhost:5000',
         changeOrigin: true
       }
     }

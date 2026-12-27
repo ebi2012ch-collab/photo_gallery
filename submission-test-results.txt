@@ -1,0 +1,92 @@
+﻿Photo Gallery automated tests - run at 2026-12-27T23:35:19.4410188+03:00
+
+=== Thumbnail Lambda unit tests ===
+
+
+> photo-gallery-thumbnail@1.0.0 test
+> node --test
+
+TAP version 13
+# Subtest: creates a thumbnail key outside the source location
+ok 1 - creates a thumbnail key outside the source location
+  ---
+  duration_ms: 3.9477
+  type: 'test'
+  ...
+# Subtest: handles an object key without a directory
+ok 2 - handles an object key without a directory
+  ---
+  duration_ms: 0.4744
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1155.1459
+
+=== Backend API integration tests ===
+
+
+> photo-gallery-backend@1.0.0 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: Photo Gallery API Integration Tests
+    # Subtest: GET /api/health returns OK
+    ok 1 - GET /api/health returns OK
+      ---
+      duration_ms: 69.0915
+      type: 'test'
+      ...
+    # Subtest: registers, logs in, and validates /api/auth/me
+    ok 2 - registers, logs in, and validates /api/auth/me
+      ---
+      duration_ms: 1612.4856
+      type: 'test'
+      ...
+    # Subtest: supports Photos CRUD and enforces search privacy
+    ok 3 - supports Photos CRUD and enforces search privacy
+      ---
+      duration_ms: 1561.0258
+      type: 'test'
+      ...
+    # Subtest: supports Albums CRUD and photo assignment
+    ok 4 - supports Albums CRUD and photo assignment
+      ---
+      duration_ms: 497.9975
+      type: 'test'
+      ...
+    # Subtest: supports Comments CRUD with ownership checks
+    ok 5 - supports Comments CRUD with ownership checks
+      ---
+      duration_ms: 313.1047
+      type: 'test'
+      ...
+    # Subtest: supports Cloudy folders, multi-file upload, bin/restore, and real storage summary
+    ok 6 - supports Cloudy folders, multi-file upload, bin/restore, and real storage summary
+      ---
+      duration_ms: 922.8336
+      type: 'test'
+      ...
+    1..6
+ok 1 - Photo Gallery API Integration Tests
+  ---
+  duration_ms: 5142.1615
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5278.3006
+
+Exit codes: Lambda=0; Backend=0

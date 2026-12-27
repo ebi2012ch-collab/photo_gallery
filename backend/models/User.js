@@ -35,6 +35,11 @@ const User = sequelize.define('User', {
   profilePicture: {
     type: DataTypes.STRING(255),
     allowNull: true
+  },
+  storageQuotaBytes: {
+    type: DataTypes.BIGINT,
+    allowNull: false,
+    defaultValue: parseInt(process.env.DEFAULT_STORAGE_QUOTA_BYTES, 10) || 1073741824 // 1 GB default
   }
 }, {
   tableName: 'users',

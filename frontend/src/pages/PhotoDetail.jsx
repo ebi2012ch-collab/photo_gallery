@@ -13,7 +13,9 @@ import {
   Loader,
   Globe,
   Lock,
-  Folder
+  Folder,
+  MessageSquare,
+  Send
 } from 'lucide-react';
 
 const PhotoDetail = () => {
@@ -25,6 +27,11 @@ const PhotoDetail = () => {
   const [editing, setEditing] = useState(false);
   const [albums, setAlbums] = useState([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState('');
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editingCommentText, setEditingCommentText] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -35,6 +42,7 @@ const PhotoDetail = () => {
   useEffect(() => {
     fetchPhoto();
     fetchAlbums();
+    fetchComments();
   }, [id]);
 
   const fetchPhoto = async () => {
@@ -65,6 +73,55 @@ const PhotoDetail = () => {
       setAlbums(userAlbums);
     } catch (error) {
       console.error('Error fetching albums:', error);
+    }
+  };
+
+  const fetchComments = async () => {
+    try {
+      const response = await axios.get(`/api/comments/photo/${id}`);
+      setComments(response.data.comments);
+    } catch (error) {
+      console.error('Error fetching comments:', error);
+    }
+  };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+    try {
+      setSubmittingComment(true);
+      const response = await axios.post(`/api/comments/photo/${id}`, { content: newComment });
+      setComments([response.data.comment, ...comments]);
+      setNewComment('');
+      toast.success('Comment added');
+    } catch (error) {
+      toast.error(error.response?.data?.errors?.[0]?.msg || error.response?.data?.error || 'Failed to add comment');
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
+  const handleUpdateComment = async (commentId) => {
+    if (!editingCommentText.trim()) return;
+    try {
+      const response = await axios.put(`/api/comments/${commentId}`, { content: editingCommentText });
+      setComments(comments.map(c => (c.id === commentId ? response.data.comment : c)));
+      setEditingCommentId(null);
+      setEditingCommentText('');
+      toast.success('Comment updated');
+    } catch (error) {
+      toast.error(error.response?.data?.errors?.[0]?.msg || error.response?.data?.error || 'Failed to update comment');
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (!window.confirm('Delete this comment?')) return;
+    try {
+      await axios.delete(`/api/comments/${commentId}`);
+      setComments(comments.filter(c => c.id !== commentId));
+      toast.success('Comment deleted');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to delete comment');
     }
   };
 
@@ -123,7 +180,8 @@ const PhotoDetail = () => {
     if (filepath?.startsWith('http')) {
       return filepath;
     }
-    return `http://16.16.65.200:5000/${filepath?.replace(/\\/g, '/')}`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    return `${apiUrl}/${filepath?.replace(/\\/g, '/')}`;
   };
 
   const formatDate = (dateString) => {
@@ -340,6 +398,122 @@ const PhotoDetail = () => {
             </>
           )}
         </div>
+      </div>
+
+      {/* Comments Section */}
+      <div className="bg-white rounded-xl shadow-md p-6 mt-8">
+        <div className="flex items-center space-x-2 mb-6">
+          <MessageSquare className="h-5 w-5 text-primary-600" />
+          <h2 className="text-xl font-bold text-gray-900">
+            Comments ({comments.length})
+          </h2>
+        </div>
+
+        <form onSubmit={handleAddComment} className="mb-6">
+          <div className="flex space-x-3">
+            <input
+              type="text"
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="Write a comment..."
+              maxLength={1000}
+              className="input-field flex-1"
+            />
+            <button
+              type="submit"
+              disabled={submittingComment || !newComment.trim()}
+              className="btn-primary flex items-center space-x-2 disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              <span>{submittingComment ? 'Posting...' : 'Post'}</span>
+            </button>
+          </div>
+        </form>
+
+        {comments.length === 0 ? (
+          <p className="text-gray-500 text-sm">No comments yet. Be the first to comment!</p>
+        ) : (
+          <div className="space-y-4">
+            {comments.map((comment) => {
+              const canEdit = comment.userId === user.id;
+              const canDelete = canEdit || isOwner;
+              const isEditingThis = editingCommentId === comment.id;
+
+              return (
+                <div key={comment.id} className="border border-gray-200 rounded-lg p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-medium text-gray-900">
+                        {comment.user?.fullName || comment.user?.username}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {formatDate(comment.createdAt)}
+                      </span>
+                    </div>
+                    {(canEdit || canDelete) && !isEditingThis && (
+                      <div className="flex items-center space-x-2">
+                        {canEdit && (
+                          <button
+                            onClick={() => {
+                              setEditingCommentId(comment.id);
+                              setEditingCommentText(comment.content);
+                            }}
+                            className="text-gray-500 hover:text-primary-600 text-sm flex items-center space-x-1"
+                          >
+                            <Edit className="h-4 w-4" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            onClick={() => handleDeleteComment(comment.id)}
+                            className="text-gray-500 hover:text-red-600 text-sm flex items-center space-x-1"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {isEditingThis ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        value={editingCommentText}
+                        onChange={(e) => setEditingCommentText(e.target.value)}
+                        maxLength={1000}
+                        className="input-field"
+                      />
+                      <div className="flex space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateComment(comment.id)}
+                          className="btn-primary text-sm py-1 px-3"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCommentId(null);
+                            setEditingCommentText('');
+                          }}
+                          className="btn-secondary text-sm py-1 px-3"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-gray-700 whitespace-pre-wrap">{comment.content}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

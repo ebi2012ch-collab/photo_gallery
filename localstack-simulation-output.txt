@@ -1,0 +1,130 @@
+﻿Photo Gallery LocalStack simulation
+Started: 2026-12-27T23:24:53
+Docker CLI: C:\Users\ebi20\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe
+Compose CLI: C:\Users\ebi20\AppData\Local\Programs\DockerDesktop\resources\bin\docker-compose.exe
+Docker Engine: 29.10.2
+Compose up:
+Container photo_gallery_db Running 
+ Container localstack-main Running 
+ Container photo_gallery_backend Running 
+ Container photo_gallery_frontend Running 
+ Container localstack-main Waiting 
+ Container photo_gallery_db Waiting 
+ Container photo_gallery_db Healthy 
+ Container localstack-main Healthy
+Container states:
+photo_gallery_db = running
+localstack-main = running
+photo_gallery_backend = running
+photo_gallery_frontend = running
+MySQL query results (table, row count):
+users	19
+albums	0
+photos	6
+comments	0
+LocalStack S3 status: running
+LocalStack Lambda status: running
+LocalStack IAM status: running
+LocalStack EC2 status: running
+Backend API health: HTTP 200 (Photo Gallery API is running)
+Frontend: HTTP 200
+AWS resources initialized by the LocalStack ready hook.
+Backend test user registered: localtest1798403102
+Backend photo API response (presigned URLs omitted):
+{"message":"Photo uploaded successfully","photo":{"id":16,"title":"LocalStack Simulation Photo","filename":"69067062-8b55-4e69-83c7-9bb8d6ab579c.png","storage":"s3://photo-gallery-uploads/uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c.png","filesize":216406,"mimetype":"image/png"}}
+Private bucket public-access block:
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+Uploaded source object metadata:
+{
+    "AcceptRanges":  "bytes",
+    "LastModified":  "Sun, 27 Dec 2026 20:25:03 GMT",
+    "ContentLength":  216406,
+    "ETag":  "\"dea232bf139c813cf4a1f7d38603f86f\"",
+    "ContentType":  "image/png",
+    "ServerSideEncryption":  "AES256",
+    "Metadata":  {
+
+                 }
+}
+Bucket objects:
+2026-12-27 20:22:38      17815 thumbnails/uploads/25a45f20-7e95-4651-9792-525ec471132a-thumbnail.jpg
+2026-12-27 19:05:51      17815 thumbnails/uploads/3ae5f7a1-25d6-4d22-921a-9b6ff248386b-thumbnail.jpg
+2026-12-27 20:22:41      17815 thumbnails/uploads/59063c54-3b17-4aac-9354-b45a3d71f7ba-thumbnail.jpg
+2026-12-27 20:25:04      17815 thumbnails/uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c-thumbnail.jpg
+2026-12-27 20:22:43      17815 thumbnails/uploads/87d0edda-1413-4bdf-8a02-b0d9c2ad5e62-thumbnail.jpg
+2026-12-27 20:22:34      17815 thumbnails/uploads/a42cc722-da1b-4560-beac-a9bf7588d63f-thumbnail.jpg
+2026-12-27 20:17:50      17815 thumbnails/uploads/f28640ce-3fe5-416f-afff-228def41d749-thumbnail.jpg
+2026-12-27 20:22:36     216406 uploads/25a45f20-7e95-4651-9792-525ec471132a.png
+2026-12-27 19:04:33     216406 uploads/3ae5f7a1-25d6-4d22-921a-9b6ff248386b.png
+2026-12-27 20:22:39     216406 uploads/59063c54-3b17-4aac-9354-b45a3d71f7ba.png
+2026-12-27 20:25:03     216406 uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c.png
+2026-12-27 20:22:42     216406 uploads/87d0edda-1413-4bdf-8a02-b0d9c2ad5e62.png
+2026-12-27 20:22:33     216406 uploads/a42cc722-da1b-4560-beac-a9bf7588d63f.png
+2026-12-27 20:14:56     216406 uploads/f28640ce-3fe5-416f-afff-228def41d749.png
+Lambda functions:
+-----------------------------
+|       ListFunctions       |
++---------------------------+
+|  photo-gallery-thumbnail  |
++---------------------------+
+IAM roles:
+-------------------------------
+|          ListRoles          |
++-----------------------------+
+|  photo-gallery-lambda-role  |
+|  photo-gallery-ec2-role     |
++-----------------------------+
+EC2 simulated instance details:
+---------------------------
+|    DescribeInstances    |
++-------------------------+
+|  i-e057d2855c9533130    |
+|  running                |
+|  t2.micro               |
+|  ami-12345678           |
+|  vol-c4a6d61566729d53f  |
++-------------------------+
+EBS simulated volume details:
+---------------------------
+|     DescribeVolumes     |
++-------------------------+
+|  vol-c4a6d61566729d53f  |
+|  in-use                 |
+|  8                      |
+|  gp2                    |
+|                         |
+|  i-e057d2855c9533130    |
++-------------------------+
+EBS simulated snapshot details:
+--------------------------------------------------------------------------------------------------------------------------
+|                                                    DescribeSnapshots                                                   |
++------------------------+------------+------------------------+----+----------------------------------------------------+
+|  snap-d6f5d4a23886b9f35|  completed |  vol-c4a6d61566729d53f |  8 |  Photo Gallery LocalStack simulated EBS evidence   |
++------------------------+------------+------------------------+----+----------------------------------------------------+
+Lambda execution log for this upload:
+2026-12-27T20:25:04.065Z	f4e34a15-e79f-40ee-9d3c-ce2234dc9b4d	INFO	{"function":"photo-gallery-thumbnail","processed":1,"results":[{"key":"uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c.png","thumbnailKey":"thumbnails/uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c-thumbnail.jpg","status":"created"}]}
+
+Thumbnail object metadata:
+{
+    "AcceptRanges":  "bytes",
+    "LastModified":  "Sun, 27 Dec 2026 20:25:04 GMT",
+    "ContentLength":  17815,
+    "ETag":  "\"6b049dd6e6a258e372a93e8995eacd59\"",
+    "ContentType":  "image/jpeg",
+    "ServerSideEncryption":  "AES256",
+    "Metadata":  {
+
+                 }
+}
+Thumbnail download: HTTP 200, 17815 bytes (presigned URL omitted).
+RESULT: THUMBNAIL CREATED (thumbnails/uploads/69067062-8b55-4e69-83c7-9bb8d6ab579c-thumbnail.jpg)
+Finished: 2026-12-27T23:25:33
+Duration seconds: 40.1
+Simulation output saved to: C:\Users\ebi20\Desktop\cloud project\photo_gallery\localstack-simulation-output.txt

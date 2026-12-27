@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
@@ -41,61 +41,70 @@ const PublicRoute = ({ children }) => {
   return !user ? children : <Navigate to="/" />;
 };
 
+function AppLayout() {
+  const location = useLocation();
+  const isDashboard = location.pathname === '/';
+
+  return (
+    <div className={isDashboard ? 'min-h-screen' : 'min-h-screen bg-gray-50'}>
+      {!isDashboard && <Navbar />}
+      <Routes>
+        <Route path="/" element={
+          <PrivateRoute>
+            <Home />
+          </PrivateRoute>
+        } />
+        <Route path="/my-photos" element={
+          <PrivateRoute>
+            <MyPhotos />
+          </PrivateRoute>
+        } />
+        <Route path="/upload" element={
+          <PrivateRoute>
+            <Upload />
+          </PrivateRoute>
+        } />
+        <Route path="/photo/:id" element={
+          <PrivateRoute>
+            <PhotoDetail />
+          </PrivateRoute>
+        } />
+        <Route path="/albums" element={
+          <PrivateRoute>
+            <Albums />
+          </PrivateRoute>
+        } />
+        <Route path="/albums/create" element={
+          <PrivateRoute>
+            <CreateAlbum />
+          </PrivateRoute>
+        } />
+        <Route path="/albums/:id" element={
+          <PrivateRoute>
+            <AlbumDetail />
+          </PrivateRoute>
+        } />
+        <Route path="/login" element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        } />
+        <Route path="/register" element={
+          <PublicRoute>
+            <Register />
+          </PublicRoute>
+        } />
+      </Routes>
+      <Toaster position="top-right" />
+    </div>
+  );
+}
+
 function App() {
   return (
     <Router>
       <AuthProvider>
-        <div className="min-h-screen bg-gray-50">
-          <Navbar />
-          <Routes>
-            <Route path="/" element={
-              <PrivateRoute>
-                <Home />
-              </PrivateRoute>
-            } />
-            <Route path="/my-photos" element={
-              <PrivateRoute>
-                <MyPhotos />
-              </PrivateRoute>
-            } />
-            <Route path="/upload" element={
-              <PrivateRoute>
-                <Upload />
-              </PrivateRoute>
-            } />
-            <Route path="/photo/:id" element={
-              <PrivateRoute>
-                <PhotoDetail />
-              </PrivateRoute>
-            } />
-            <Route path="/albums" element={
-              <PrivateRoute>
-                <Albums />
-              </PrivateRoute>
-            } />
-            <Route path="/albums/create" element={
-              <PrivateRoute>
-                <CreateAlbum />
-              </PrivateRoute>
-            } />
-            <Route path="/albums/:id" element={
-              <PrivateRoute>
-                <AlbumDetail />
-              </PrivateRoute>
-            } />
-            <Route path="/login" element={
-              <PublicRoute>
-                <Login />
-              </PublicRoute>
-            } />
-            <Route path="/register" element={
-              <PublicRoute>
-                <Register />
-              </PublicRoute>
-            } />
-          </Routes>
-          <Toaster position="top-right" />
-        </div>
+        <AppLayout />
       </AuthProvider>
     </Router>
   );

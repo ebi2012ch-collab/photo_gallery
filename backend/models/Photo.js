@@ -56,6 +56,32 @@ const Photo = sequelize.define('Photo', {
       key: 'id'
     },
     onDelete: 'SET NULL'
+  },
+  folderId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'folders',
+      key: 'id'
+    },
+    onDelete: 'SET NULL'
+  },
+  originalName: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  category: {
+    type: DataTypes.STRING(30),
+    allowNull: true,
+    defaultValue: 'image'
+  },
+  isFavorite: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
+  },
+  deletedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   tableName: 'photos',

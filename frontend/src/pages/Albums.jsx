@@ -28,7 +28,8 @@ const Albums = () => {
   const getImageUrl = (filepath) => {
     if (!filepath) return null;
     if (filepath.startsWith('http')) return filepath;
-    return `http://16.16.65.200:5000/${filepath.replace(/\\/g, '/')}`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    return `${apiUrl}/${filepath.replace(/\\/g, '/')}`;
   };
 
   const formatDate = (dateString) => {
@@ -80,7 +81,13 @@ const Albums = () => {
               <div className="aspect-video overflow-hidden bg-gradient-to-br from-primary-100 to-primary-200 relative">
                 {album.coverPhoto ? (
                   <img
-                    src={getImageUrl(album.coverPhoto.filepath)}
+                    src={getImageUrl(album.coverPhoto.thumbnailUrl || album.coverPhoto.filepath)}
+                    onError={(e) => {
+                      const fallback = getImageUrl(album.coverPhoto.filepath);
+                      if (e.currentTarget.src !== fallback) {
+                        e.currentTarget.src = fallback;
+                      }
+                    }}
                     alt={album.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />

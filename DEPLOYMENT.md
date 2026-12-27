@@ -1,285 +1,124 @@
-# AWS Deployment instructions.
-All these deployement steps are followed to completely deploy system to cloud.
-## Step 1: Database Setup (Amazon RDS)
+# LocalStack deployment and verification (Windows)
 
-### 1.1 Create RDS Instance
+This project is configured for a local course simulation. It does not deploy resources to AWS and does not require paid AWS services.
 
-1. Go to AWS RDS Console
-2. Click "Create database"
-3. Choose MySQL or PostgreSQL
-4. Select "Free tier" template
-5. Configure:
-   - DB instance identifier: `photo-gallery-db`
-   - Master username: `admin`
-   - Master password: `[secure-password]`
-   - DB instance class: `db.t3.micro` (Free tier)
-   - Storage: 20 GB
-   - VPC: Default or create new
-   - Public access: No
-   - Database name: `photo_gallery`
+## What runs
 
-6. Create database
+Docker Compose runs:
 
-### 1.2 Configure Security Group
+- `frontend`: React/Vite development server on port 3000.
+- `backend`: Express API on port 5000.
+- `db`: MySQL 8 on port 3306 (the course-approved local substitute for RDS).
+- `localstack`: S3, Lambda, IAM, EC2, STS, and CloudWatch Logs APIs on port 4566.
 
-1. Go to RDS instance details
-2. Click on the VPC security group
-3. Add inbound rule:
-   - Type: MySQL/Aurora (or PostgreSQL)
-   - Port: 3306 (or 5432 for PostgreSQL)
-   - Source: EC2 security group (will create later)
+EC2, EBS, and the snapshot are simulated records in LocalStack; no real VM, disk, or public IP is created. The LocalStack S3 bucket is private. Upload events for `uploads/` invoke the thumbnail Lambda; generated images are written under `thumbnails/` and do not retrigger it.
 
-### 1.3 Note Database Endpoint
+The browser calls the frontend's same-origin `/api` paths. Vite proxies those requests to `http://backend:5000` inside Compose (or `http://localhost:5000` when Vite runs directly on Windows), avoiding cross-origin login/registration requests.
 
-Save the endpoint URL (e.g., `photo-gallery-db.xxxxxxxxx.us-east-1.rds.amazonaws.com`)
-## Step 2: S3 Bucket Setup
+## Prerequisites
 
-### 2.1 Create S3 Bucket
+1. Start Docker Desktop and use Linux containers.
+2. In PowerShell, verify Docker and Compose:
 
-1. Go to S3 Console
-2. Click "Create bucket"
-3. Bucket name: `photo-gallery-uploads-[unique-id]`
-4. Region: `us-east-1` (or your preferred region)
-5. Uncheck "Block all public access" (we'll configure specific access)
-6. Create bucket
+   ```powershell
+   docker version
+   docker compose version
+   ```
 
-### 2.2 Configure Bucket Policy
+3. Install Node.js 18+ and npm.
+4. Open PowerShell at the repository root:
 
-1. Go to bucket → Permissions → Bucket Policy
-2. Add policy:
+   ```powershell
+   Set-Location "C:\Users\ebi20\Desktop\cloud project\photo_gallery"
+   ```
 
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "PublicReadGetObject",
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": "s3:GetObject",
-            "Resource": "arn:aws:s3:::photo-gallery-uploads-[unique-id]/*"
-        }
-    ]
-}
+## Package and test the Lambda
+
+```powershell
+Push-Location .\lambda\thumbnail
+npm ci --omit=dev
+if (Test-Path .\thumbnail-lambda.zip) { Remove-Item .\thumbnail-lambda.zip -Force }
+tar.exe -a -c -f .\thumbnail-lambda.zip index.js package.json node_modules
+npm test
+Pop-Location
 ```
 
-### 2.3 Configure CORS
+The Lambda uses Jimp (JavaScript) for image resizing and does not require Windows native image binaries.
 
-1. Go to bucket → Permissions → CORS
-2. Add configuration:
+## Run the complete simulation
 
-```json
-[
-    {
-        "AllowedHeaders": ["*"],
-        "AllowedMethods": ["GET", "PUT", "POST", "DELETE"],
-        "AllowedOrigins": ["*"],
-        "ExposeHeaders": []
-    }
-]
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\simulate-localstack.ps1
 ```
 
-## Step 3: IAM Roles and Policies
+The script starts the Compose services, checks container and application health, queries MySQL, verifies LocalStack S3/Lambda/IAM/EC2, posts a test image through the Photo Gallery API, checks S3 source and thumbnail metadata, finds the matching successful Lambda execution log, and downloads the thumbnail. It saves the actual transcript to:
 
-### 3.1 Create IAM Role for EC2
-
-1. Go to IAM Console → Roles → Create role
-2. Select "AWS service" → "EC2"
-3. Attach policies:
-   - `AmazonS3FullAccess` (or create custom policy)
-   - `AmazonRDSFullAccess` (or create custom policy)
-4. Role name: `PhotoGalleryEC2Role`
-5. Create role
-
-### 3.2 Custom S3 Policy (Recommended)
-
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Effect": "Allow",
-            "Action": [
-                "s3:PutObject",
-                "s3:GetObject",
-                "s3:DeleteObject"
-            ],
-            "Resource": "arn:aws:s3:::photo-gallery-uploads-[unique-id]/*"
-        }
-    ]
-}
+```text
+localstack-simulation-output.txt
 ```
 
-## Step 4: Backend Deployment (EC2 with Docker)
+A successful run exits with code 0 and ends in `RESULT: THUMBNAIL CREATED`. The most recent successful run recorded:
 
-### 4.1 Launch EC2 Instance
+- Docker Engine 29.10.2; all four project containers running.
+- MySQL query succeeded; the API and frontend returned HTTP 200.
+- Private bucket `photo-gallery-uploads`; all four public-access-block settings enabled.
+- Lambda `photo-gallery-thumbnail`; matching execution log reported `"status":"created"`.
+- Generated JPEG thumbnail download returned HTTP 200 (17,815 bytes).
+- Simulated EC2 instance `i-e057d2855c9533130` (`t2.micro`), simulated 8 GiB `gp2` EBS volume `vol-c4a6d61566729d53f`, and snapshot `snap-d6f5d4a23886b9f35` in `completed` state.
 
-1. Go to EC2 Console → Launch Instance
-2. Configure:
-   - Name: `photo-gallery-backend`
-   - AMI: Amazon Linux 2 or Ubuntu 22.04
-   - Instance type: `t2.micro` (Free tier)
-   - Key pair: Create new or use existing
-   - Network settings:
-     - VPC: Same as RDS
-     - Auto-assign public IP: Enable
-     - Security group: Create new
-3. Configure security group:
-   - SSH (22): Your IP
-   - Custom TCP (5000): 0.0.0.0/0 (or specific IPs)
-4. Advanced details:
-   - IAM instance profile: `PhotoGalleryEC2Role`
-5. Launch instance
+These identifiers and statuses describe LocalStack output only, not AWS resources.
 
-### 4.2 Connect to EC2 and Install Docker
+## Additional verification
 
-```bash
-# Connect via SSH
-ssh -i your-key.pem ec2-user@your-ec2-public-ip
+Check container state:
 
-# Update system
-sudo yum update -y
-
-# Install Docker
-sudo yum install docker -y
-sudo service docker start
-sudo usermod -a -G docker ec2-user
-
-# Install Docker Compose (optional)
-sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-sudo chmod +x /usr/local/bin/docker-compose
-
-# Logout and login again for group changes
-exit
+```powershell
+docker compose ps
 ```
 
-### 4.3 Deploy Backend
+Check the API:
 
-```bash
-# Connect again
-ssh -i your-key.pem ec2-user@your-ec2-public-ip
-
-# Clone repository or upload files
-# For this example, we'll create files manually
-
-# Create app directory
-mkdir -p ~/photo-gallery-backend
-cd ~/photo-gallery-backend
-
-# Upload your backend code (use scp or git)
-scp -i your-key.pem -r ./backend/* ec2-user@your-ec2-public-ip:~/photo-gallery-backend/
-
-# Build Docker image
-docker build -t photo-gallery-backend .
-
-# Run container
-docker run -d \
-  --name photo-gallery-api \
-  -p 5000:5000 \
-  -e NODE_ENV=production \
-  -e PORT=5000 \
-  -e DB_HOST=your-rds-endpoint.rds.amazonaws.com \
-  -e DB_USER=admin \
-  -e DB_PASSWORD=your-secure-password \
-  -e DB_NAME=photo_gallery \
-  -e DB_PORT=3306 \
-  -e JWT_SECRET=your-very-secure-jwt-secret-key \
-  -e USE_S3=true \
-  -e S3_BUCKET_NAME=photo-gallery-uploads-[unique-id] \
-  -e AWS_REGION=us-east-1 \
-  --restart unless-stopped \
-  photo-gallery-backend
-
-# Check logs
-docker logs photo-gallery-api
+```powershell
+Invoke-RestMethod http://localhost:5000/api/health
 ```
 
-### 4.4 Test Backend
+Check MySQL from its container:
 
-```bash
-curl http://your-ec2-public-ip:5000/api/health
+```powershell
+docker compose exec db mysql -uphotouser -pphotopass123 -D photo_gallery -e "SELECT 1; SHOW TABLES;"
 ```
 
-## Step 5: Frontend Deployment (Elastic Beanstalk)
+Run both automated test suites:
 
-### 5.1 Prepare Frontend Build
-
-On your local machine:
-
-```bash
-cd frontend
-
-# Update API endpoint in production
-# Create .env.production file
-echo "VITE_API_URL=http://16.16.65.200:5000" > .env.production
-
-# Build
-npm run build
-
-# Create deployment package
-cd build
-zip -r ../frontend-deploy.zip .
-cd ..
+```powershell
+npm test --prefix .\lambda\thumbnail
+npm test --prefix .\backend
 ```
 
-### 5.2 Create Elastic Beanstalk Application
+The latest validation passed both Lambda unit tests and all six backend API integration tests.
+The captured test output is saved in `submission-test-results.txt`.
 
-1. Go to Elastic Beanstalk Console
-2. Click "Create Application"
-3. Configure:
-   - Application name: `photo-gallery-frontend`
-   - Platform: Node.js
-   - Platform branch: Node.js 18
-   - Application code: Upload `frontend-deploy.zip`
-4. Configure more options:
-   - Instances: t2.micro
-   - Capacity: Single instance
-   - Environment properties:
-     - `VITE_API_URL`: `http://your-ec2-public-ip:5000`
-5. Create application
+## LocalStack data lifetime
 
-### 5.3 Add package.json for Elastic Beanstalk
+The Compose file sets `PERSISTENCE=0`. The `localstack-data` mount does not make emulated resources/object data durable in this configuration. When LocalStack is recreated, its ready hook reinitializes resources, but test uploads may need to be repeated. MySQL data is stored separately in the `db_data` volume.
 
-Create a `package.json` in your build folder:
+Stop containers without deleting named volumes:
 
-```json
-{
-  "name": "photo-gallery-frontend",
-  "version": "1.0.0",
-  "scripts": {
-    "start": "npx serve -s . -l 8080"
-  },
-  "dependencies": {
-    "serve": "^14.2.0"
-  }
-}
+```powershell
+docker compose down
 ```
 
-Then rebuild the zip file.
+Do not use `docker compose down --volumes` unless you intend to delete the local MySQL data too.
 
+## Troubleshooting
 
-## 🔧 Nginx Config (.ebextensions/00_nginx.config)
+- **Docker cannot connect:** start Docker Desktop, wait for the Linux engine, then rerun `docker version`.
+- **Port already in use:** stop the conflicting process or adjust the port mappings in `docker-compose.yml`.
+- **Lambda package missing or stale:** repeat the packaging steps, then rerun the simulation script.
+- **Thumbnail check fails:** inspect `docker logs localstack-main` and `docker logs photo_gallery_backend`, then rerun the simulation after correcting the reported failure.
+- **MySQL startup delay:** inspect `docker compose logs db`; the script waits for MySQL health before continuing.
+- **LocalStack auth:** if the installed LocalStack distribution requests an auth token, set it in a local, untracked environment variable for Compose. Do not put it in source control or the report.
 
-```yaml
-files:
-  "/etc/nginx/conf.d/00_elastic_beanstalk_proxy.conf":
-    mode: "000644"
-    owner: root
-    group: root
-    content: |
-      server {
-          listen 8080;
-          
-          location / {
-              root /var/app/current;
-              try_files $uri $uri/ /index.html;
-          }
-      }
-```
+## Scope and cost
 
-This ensures:
-- All routes go to `index.html` (for React Router)
-- SPA routing works correctly
-- No 404 errors on refresh
-
----
+No RDS is used; MySQL runs locally in Docker. No real EC2 instance or EBS disk is created. No paid AWS resource has been provisioned by this project. LocalStack simulation runs on the developer's computer; Docker resource usage is local.

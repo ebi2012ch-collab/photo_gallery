@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const { User } = require('../models');
 const auth = require('../middleware/auth');
+const { ensureDefaultFolders } = require('../utils/storage');
 
 // Register user 
 router.post('/register', [
@@ -38,6 +39,8 @@ router.post('/register', [
       password,
       fullName
     });
+
+    await ensureDefaultFolders(user.id);
 
     // Generate token
     const token = jwt.sign(
