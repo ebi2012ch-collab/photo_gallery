@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import CloudyShell from '../components/cloudy/CloudyShell';
 import PhotoCard from '../components/PhotoCard';
 import { Loader } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -30,31 +31,31 @@ const MyPhotos = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">My Photos</h1>
-        <p className="text-gray-600 mt-2">
+    <CloudyShell activeTab="my-photos" onDataChanged={fetchMyPhotos}>
+      <div className="mb-6">
+        <h1 className="text-xl font-bold text-slate-800">My Photos</h1>
+        <p className="text-xs text-slate-500 mt-1">
           {photos.length} {photos.length === 1 ? 'photo' : 'photos'} in your collection
         </p>
       </div>
 
       {loading ? (
         <div className="flex justify-center items-center py-20">
-          <Loader className="h-8 w-8 animate-spin text-primary-600" />
+          <Loader className="h-8 w-8 animate-spin text-[#16B9DC]" />
         </div>
       ) : photos.length === 0 ? (
-        <div className="text-center py-20">
-          <p className="text-gray-500 text-lg">You haven't uploaded any photos yet</p>
-          <p className="text-gray-400 mt-2">Start sharing your moments!</p>
+        <div className="bg-white rounded-2xl p-12 text-center shadow-xs">
+          <p className="text-slate-500 text-sm">You haven't uploaded any photos yet</p>
+          <p className="text-slate-400 text-xs mt-1">Click Upload to start sharing your moments!</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {photos.map((photo) => (
             <PhotoCard key={photo.id} photo={photo} />
           ))}
         </div>
       )}
-    </div>
+    </CloudyShell>
   );
 };
 

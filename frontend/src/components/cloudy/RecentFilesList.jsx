@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image as ImageIcon,
   FileText,
   Music,
   Video,
@@ -18,21 +19,38 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatDateShort } from '../../utils/formatBytes';
 
+const ImageThumb = ({ file }) => {
+  const [src, setSrc] = useState(file.thumbnailUrl || file.filepath);
+  const [failed, setFailed] = useState(false);
+
+  if (failed || !src) {
+    return (
+      <div className="w-8 h-8 rounded-lg bg-cyan-50 text-[#16B9DC] flex items-center justify-center shrink-0">
+        <ImageIcon className="w-4 h-4" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      onError={() => {
+        if (src !== file.filepath && file.filepath) {
+          setSrc(file.filepath);
+        } else {
+          setFailed(true);
+        }
+      }}
+      alt={file.displayName}
+      className="w-8 h-8 rounded-lg object-cover bg-slate-100 shrink-0"
+    />
+  );
+};
+
 const getFileBadge = (file) => {
   const cat = file.category || 'image';
   if (cat === 'image' && (file.thumbnailUrl || file.filepath)) {
-    return (
-      <img
-        src={file.thumbnailUrl || file.filepath}
-        onError={(e) => {
-          if (e.currentTarget.src !== file.filepath) {
-            e.currentTarget.src = file.filepath;
-          }
-        }}
-        alt={file.displayName}
-        className="w-8 h-8 rounded-lg object-cover bg-slate-100 shrink-0"
-      />
-    );
+    return <ImageThumb file={file} />;
   }
   if (cat === 'document') {
     return (

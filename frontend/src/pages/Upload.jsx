@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import CloudyShell from '../components/cloudy/CloudyShell';
 import { Upload as UploadIcon, Image as ImageIcon, X } from 'lucide-react';
 
 const Upload = () => {
@@ -97,11 +98,12 @@ const Upload = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Upload Photo</h1>
-        <p className="text-gray-600 mt-2">Share your moments with the community</p>
-      </div>
+    <CloudyShell>
+      <div className="max-w-2xl">
+        <div className="mb-6">
+          <h1 className="text-xl font-bold text-slate-800">Upload Photo</h1>
+          <p className="text-xs text-slate-500 mt-1">Share your moments with the community</p>
+        </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* File Upload */}
@@ -257,7 +259,8 @@ const Upload = () => {
           </button>
         </div>
       </form>
-    </div>
+      </div>
+    </CloudyShell>
   );
 };
 

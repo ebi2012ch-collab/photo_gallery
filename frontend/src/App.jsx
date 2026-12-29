@@ -1,8 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Navbar from './components/Navbar';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Home from './pages/Home';
@@ -42,12 +41,8 @@ const PublicRoute = ({ children }) => {
 };
 
 function AppLayout() {
-  const location = useLocation();
-  const isDashboard = location.pathname === '/';
-
   return (
-    <div className={isDashboard ? 'min-h-screen' : 'min-h-screen bg-gray-50'}>
-      {!isDashboard && <Navbar />}
+    <div className="min-h-screen">
       <Routes>
         <Route path="/" element={
           <PrivateRoute>

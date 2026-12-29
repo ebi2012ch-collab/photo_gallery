@@ -39,7 +39,7 @@ The end-to-end simulation was run successfully on 2026-12-27. It uploaded a PNG 
 
 The browser talks to the API; the API talks to MySQL and S3. S3 object-created events limited to the `uploads/` prefix invoke Lambda. Thumbnails are written under `thumbnails/`, outside the trigger prefix, to prevent recursive invocations. See the [architecture diagram](./diagrams/aws-localstack-architecture.png), [use-case diagram](./diagrams/use-case-diagram.png), and [ER diagram](./diagrams/er-diagram.png).
 
-In local development, the frontend sends API requests to its own `/api` origin and Vite proxies them to the backend. Docker Compose sets that proxy target to `http://backend:5000` inside the Compose network, avoiding browser CORS and host-name mismatches.
+The frontend sends API requests to its own `/api` origin. nginx proxies them to `http://backend:5000` inside the Compose network, avoiding browser CORS and host-name mismatches.
 
 ## Run on Windows
 
@@ -78,11 +78,26 @@ The simulation script starts/checks the stack, tests MySQL and HTTP health endpo
 - LocalStack edge endpoint: <http://localhost:4566>
 - MySQL: `localhost:3306`, database `photo_gallery`
 
-Check container status with:
+Before the first Docker Compose run, copy the environment template and replace every placeholder:
 
 ```powershell
-docker compose ps
+Copy-Item .env.example .env
+notepad .env
 ```
+
+Never commit `.env`. For an existing `db_data` volume, use the MySQL user password that is already stored in that volume rather than a new password. MySQL is not published to the host in this Compose setup; the backend reaches it through the `db` service name.
+
+Build and run the production-style containers:
+
+```powershell
+docker compose config
+docker compose build
+docker compose up -d
+docker compose ps
+docker ps
+```
+
+The frontend is served by nginx on port 3000, and nginx proxies `/api` and `/uploads` to the backend container.
 
 Run the API integration suite against the running stack:
 
@@ -96,7 +111,7 @@ npm test --prefix .\backend
 docker compose down
 ```
 
-MySQL uses a named data volume. The Compose file sets LocalStack `PERSISTENCE=0`; LocalStack resources and uploaded objects are not guaranteed to survive container recreation, even though a LocalStack data volume is mounted. The initialization script recreates configured resources when LocalStack starts; re-upload test objects to produce fresh execution evidence.
+MySQL uses a named data volume and is not published to the host. The Compose file sets LocalStack `PERSISTENCE=1` and mounts `localstack-data`; the initialization script recreates or updates configured resources when LocalStack starts.
 
 ## Security and deployment boundary
 

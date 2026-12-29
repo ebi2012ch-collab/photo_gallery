@@ -1,27 +1,23 @@
 services:
-  # MySQL Database
   db:
     image: mysql:8.0
     container_name: photo_gallery_db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: photo_gallery
-      MYSQL_USER: photouser
-      MYSQL_PASSWORD: photopass123
-    ports:
-      - "3306:3306"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-photo_gallery}
+      MYSQL_USER: ${MYSQL_USER:-photouser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 20
     networks:
       - photo_gallery_network
 
-  # AWS service emulator
   localstack:
     image: localstack/localstack:4.10.0
     container_name: localstack-main
@@ -32,10 +28,10 @@ services:
     environment:
       SERVICES: s3,lambda,iam,ec2,sts,logs
       DEBUG: 0
-      AWS_DEFAULT_REGION: eu-north-1
-      AWS_ACCESS_KEY_ID: test
-      AWS_SECRET_ACCESS_KEY: test
-      PERSISTENCE: 0
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-eu-north-1}
+      AWS_ACCESS_KEY_ID: ${LOCALSTACK_AWS_ACCESS_KEY_ID:?Set LOCALSTACK_AWS_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${LOCALSTACK_AWS_SECRET_ACCESS_KEY:?Set LOCALSTACK_AWS_SECRET_ACCESS_KEY in .env}
+      PERSISTENCE: 1
       LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT: 120
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
     volumes:
@@ -46,67 +42,74 @@ services:
     networks:
       - photo_gallery_network
     healthcheck:
-      test: ["CMD", "bash", "-c", "curl -fsS http://localhost:4566/_localstack/health >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4566/_localstack/health >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 30
 
-  # Backend API
   backend:
-    build: ./backend
+    build:
+      context: ./backend
     container_name: photo_gallery_backend
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
-      NODE_ENV: development
+      NODE_ENV: production
       PORT: 5000
       DB_HOST: db
-      DB_USER: photouser
-      DB_PASSWORD: photopass123
-      DB_NAME: photo_gallery
+      DB_USER: ${MYSQL_USER:-photouser}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      DB_NAME: ${MYSQL_DATABASE:-photo_gallery}
       DB_PORT: 3306
-      JWT_SECRET: your_jwt_secret_key_for_development
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       UPLOAD_DIR: uploads
-      MAX_FILE_SIZE: 5242880
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE:-5242880}
       USE_S3: ${USE_S3:-true}
-      AWS_REGION: eu-north-1
-      AWS_ACCESS_KEY_ID: test
-      AWS_SECRET_ACCESS_KEY: test
-      S3_BUCKET_NAME: photo-gallery-uploads
+      AWS_REGION: ${AWS_DEFAULT_REGION:-eu-north-1}
+      AWS_ACCESS_KEY_ID: ${LOCALSTACK_AWS_ACCESS_KEY_ID:?Set LOCALSTACK_AWS_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${LOCALSTACK_AWS_SECRET_ACCESS_KEY:?Set LOCALSTACK_AWS_SECRET_ACCESS_KEY in .env}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-photo-gallery-uploads}
       S3_ENDPOINT: http://localstack:4566
-      S3_PUBLIC_ENDPOINT: http://localhost:4566
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:4566}
       S3_FORCE_PATH_STYLE: "true"
       AWS_EC2_METADATA_DISABLED: "true"
     volumes:
-      - ./backend:/app
-      - /app/node_modules
       - backend_uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
       localstack:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:5000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
     networks:
       - photo_gallery_network
 
-  # Frontend
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
     container_name: photo_gallery_frontend
     restart: unless-stopped
     ports:
-      - "3000:3000"
-    environment:
-      VITE_BACKEND_TARGET: http://backend:5000
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - "127.0.0.1:3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
     networks:
       - photo_gallery_network
-    command: npm run dev -- --host
 
 volumes:
   db_data:

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import CloudyShell from '../components/cloudy/CloudyShell';
 import { 
   ArrowLeft, 
   Edit, 
@@ -180,7 +181,7 @@ const PhotoDetail = () => {
     if (filepath?.startsWith('http')) {
       return filepath;
     }
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    const apiUrl = import.meta.env.VITE_API_URL || '';
     return `${apiUrl}/${filepath?.replace(/\\/g, '/')}`;
   };
 
@@ -197,9 +198,11 @@ const PhotoDetail = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Loader className="h-8 w-8 animate-spin text-primary-600" />
-      </div>
+      <CloudyShell>
+        <div className="flex justify-center items-center py-20">
+          <Loader className="h-8 w-8 animate-spin text-[#16B9DC]" />
+        </div>
+      </CloudyShell>
     );
   }
 
@@ -210,7 +213,7 @@ const PhotoDetail = () => {
   const isOwner = user.id === photo.userId;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <CloudyShell onDataChanged={fetchPhoto}>
       <button
         onClick={() => navigate(-1)}
         className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 mb-6"
@@ -515,7 +518,7 @@ const PhotoDetail = () => {
           </div>
         )}
       </div>
-    </div>
+    </CloudyShell>
   );
 };
 

@@ -6,14 +6,14 @@ This project is configured for a local course simulation. It does not deploy res
 
 Docker Compose runs:
 
-- `frontend`: React/Vite development server on port 3000.
+- `frontend`: production React build served by nginx on port 3000.
 - `backend`: Express API on port 5000.
-- `db`: MySQL 8 on port 3306 (the course-approved local substitute for RDS).
+- `db`: MySQL 8 in the private Compose network (the course-approved local substitute for RDS).
 - `localstack`: S3, Lambda, IAM, EC2, STS, and CloudWatch Logs APIs on port 4566.
 
 EC2, EBS, and the snapshot are simulated records in LocalStack; no real VM, disk, or public IP is created. The LocalStack S3 bucket is private. Upload events for `uploads/` invoke the thumbnail Lambda; generated images are written under `thumbnails/` and do not retrigger it.
 
-The browser calls the frontend's same-origin `/api` paths. Vite proxies those requests to `http://backend:5000` inside Compose (or `http://localhost:5000` when Vite runs directly on Windows), avoiding cross-origin login/registration requests.
+The browser calls the frontend's same-origin `/api` paths. nginx proxies those requests to `http://backend:5000` inside Compose, avoiding cross-origin login/registration requests.
 
 ## Prerequisites
 
@@ -25,12 +25,31 @@ The browser calls the frontend's same-origin `/api` paths. Vite proxies those re
    docker compose version
    ```
 
-3. Install Node.js 18+ and npm.
+3. Install Node.js 20+ and npm for packaging the Lambda source and running the optional host-side tests.
 4. Open PowerShell at the repository root:
 
    ```powershell
    Set-Location "C:\Users\ebi20\Desktop\cloud project\photo_gallery"
    ```
+
+## Create the local environment file
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Replace every placeholder. Never commit `.env` or real AWS credentials. For this existing project, the first MySQL volume already has a user password; use that existing password in `MYSQL_PASSWORD` for the first run. Changing `.env` later does not change the password stored in an existing `db_data` volume.
+
+Build and start the stack:
+
+```powershell
+docker compose config
+docker compose build
+docker compose up -d
+docker compose ps
+docker ps
+```
 
 ## Package and test the Lambda
 
@@ -100,7 +119,7 @@ The captured test output is saved in `submission-test-results.txt`.
 
 ## LocalStack data lifetime
 
-The Compose file sets `PERSISTENCE=0`. The `localstack-data` mount does not make emulated resources/object data durable in this configuration. When LocalStack is recreated, its ready hook reinitializes resources, but test uploads may need to be repeated. MySQL data is stored separately in the `db_data` volume.
+The Compose file sets `PERSISTENCE=1` and mounts `localstack-data` to `/var/lib/localstack`. The ready hook also reinitializes resources as needed. MySQL data is stored separately in the `db_data` volume.
 
 Stop containers without deleting named volumes:
 

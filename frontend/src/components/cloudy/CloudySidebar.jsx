@@ -53,7 +53,7 @@ const CloudySidebar = ({
                 fill="url(#cloudyLogoGrad)"
               />
             </svg>
-            <span className="text-xl font-bold tracking-tight text-slate-800">Cloudy</span>
+            <span className="text-lg font-bold tracking-tight text-slate-800 whitespace-nowrap">myCloud Store</span>
           </button>
           {onCloseMobile && (
             <button
@@ -94,9 +94,13 @@ const CloudySidebar = ({
           <Link
             to="/albums"
             onClick={() => onCloseMobile?.()}
-            className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-all"
+            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              activeTab === 'albums'
+                ? 'text-[#16B9DC] bg-[#EBF9FC] font-semibold'
+                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+            }`}
           >
-            <FolderHeart className="w-5 h-5 text-slate-400" />
+            <FolderHeart className={`w-5 h-5 ${activeTab === 'albums' ? 'text-[#16B9DC]' : 'text-slate-400'}`} />
             <span>Albums</span>
           </Link>
         </nav>

@@ -33,17 +33,30 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
+    <div className="min-h-screen bg-gradient-to-br from-[#19A7F6] via-[#278BF5] to-[#1B64E6] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 space-y-7">
         <div className="text-center">
-          <div className="flex justify-center">
-            <Camera className="h-16 w-16 text-primary-600" />
+          <div className="flex items-center justify-center space-x-2.5">
+            <svg className="w-10 h-10" viewBox="0 0 40 32" fill="none">
+              <defs>
+                <linearGradient id="cloudyLoginGrad" x1="0" y1="0" x2="40" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#16B9DC" />
+                  <stop offset="55%" stopColor="#62A8FF" />
+                  <stop offset="100%" stopColor="#A78BFA" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M31.5 13.2C30.8 7.5 25.9 3 20 3C15.1 3 10.9 6.1 9.2 10.5C4.5 11.1 1 15.1 1 19.9C1 25.1 5.3 29.4 10.5 29.4H30.5C35.2 29.4 39 25.6 39 20.9C39 16.7 35.7 13.4 31.5 13.2Z"
+                fill="url(#cloudyLoginGrad)"
+              />
+            </svg>
+            <span className="text-2xl font-extrabold text-slate-800">myCloud Store</span>
           </div>
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900">
+          <h2 className="mt-5 text-2xl font-bold text-slate-800">
             Welcome Back
           </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Sign in to your account to continue
+          <p className="mt-1.5 text-sm text-slate-500">
+            Sign in to your cloud storage account
           </p>
         </div>
         
@@ -96,16 +109,16 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-[#3545D5] hover:bg-[#2A38B8] shadow-md shadow-indigo-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </div>
 
           <div className="text-center">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-500">
               Don't have an account?{' '}
-              <Link to="/register" className="font-medium text-primary-600 hover:text-primary-500">
+              <Link to="/register" className="font-semibold text-[#16B9DC] hover:text-[#12A3C2]">
                 Sign up
               </Link>
             </p>

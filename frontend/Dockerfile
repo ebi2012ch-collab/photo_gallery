@@ -1,18 +1,18 @@
-FROM node:18-alpine
+FROM node:20-alpine AS build
+
+ARG VITE_API_URL=
+ENV VITE_API_URL=$VITE_API_URL
 
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
-
-# Install dependencies
-RUN npm install
-
-# Copy application files
+RUN npm ci
 COPY . .
+RUN npm run build
 
-# Expose port
-EXPOSE 3000
+FROM nginx:1.27-alpine AS runtime
 
-# Start development server
-CMD ["npm", "run", "dev", "--", "--host"]
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/build /usr/share/nginx/html
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

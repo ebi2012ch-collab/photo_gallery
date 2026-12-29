@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import CloudyShell from '../components/cloudy/CloudyShell';
 import { Folder, ArrowLeft } from 'lucide-react';
 
 const CreateAlbum = () => {
@@ -41,22 +42,23 @@ const CreateAlbum = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 mb-6"
-      >
-        <ArrowLeft className="h-5 w-5" />
-        <span>Back</span>
-      </button>
+    <CloudyShell activeTab="albums">
+      <div className="max-w-2xl">
+        <button
+          onClick={() => navigate(-1)}
+          className="flex items-center space-x-2 text-slate-500 hover:text-slate-800 mb-5 text-sm font-medium"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back</span>
+        </button>
 
-      <div className="mb-8">
-        <div className="flex items-center space-x-3">
-          <Folder className="h-8 w-8 text-primary-600" />
-          <h1 className="text-3xl font-bold text-gray-900">Create New Album</h1>
+        <div className="mb-6">
+          <div className="flex items-center space-x-3">
+            <Folder className="h-7 w-7 text-[#16B9DC]" />
+            <h1 className="text-xl font-bold text-slate-800">Create New Album</h1>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">Organize your photos into a collection</p>
         </div>
-        <p className="text-gray-600 mt-2">Organize your photos into a collection</p>
-      </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Album Name */}
@@ -158,7 +160,8 @@ const CreateAlbum = () => {
           </button>
         </div>
       </form>
-    </div>
+      </div>
+    </CloudyShell>
   );
 };
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { Folder, Plus, Loader, MapPin, Calendar, Lock, Globe } from 'lucide-react';
 import toast from 'react-hot-toast';
+import CloudyShell from '../components/cloudy/CloudyShell';
 
 const Albums = () => {
   const [albums, setAlbums] = useState([]);
@@ -28,7 +29,7 @@ const Albums = () => {
   const getImageUrl = (filepath) => {
     if (!filepath) return null;
     if (filepath.startsWith('http')) return filepath;
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    const apiUrl = import.meta.env.VITE_API_URL || '';
     return `${apiUrl}/${filepath.replace(/\\/g, '/')}`;
   };
 
@@ -43,19 +44,19 @@ const Albums = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex justify-between items-center mb-8">
+    <CloudyShell activeTab="albums" onDataChanged={fetchAlbums}>
+      <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Albums</h1>
-          <p className="text-gray-600 mt-2">
+          <h1 className="text-xl font-bold text-slate-800">Albums</h1>
+          <p className="text-xs text-slate-500 mt-1">
             Organize your photos into collections
           </p>
         </div>
         <Link
           to="/albums/create"
-          className="flex items-center space-x-2 btn-primary"
+          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#3545D5] hover:bg-[#2A38B8] shadow-md shadow-indigo-500/20 transition-all"
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-4 w-4" />
           <span>Create Album</span>
         </Link>
       </div>
@@ -136,7 +137,7 @@ const Albums = () => {
           ))}
         </div>
       )}
-    </div>
+    </CloudyShell>
   );
 };
 

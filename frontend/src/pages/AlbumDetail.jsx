@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import CloudyShell from '../components/cloudy/CloudyShell';
 import PhotoCard from '../components/PhotoCard';
 import { 
   ArrowLeft, 
@@ -94,9 +95,11 @@ const AlbumDetail = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Loader className="h-8 w-8 animate-spin text-primary-600" />
-      </div>
+      <CloudyShell activeTab="albums">
+        <div className="flex justify-center items-center py-20">
+          <Loader className="h-8 w-8 animate-spin text-[#16B9DC]" />
+        </div>
+      </CloudyShell>
     );
   }
 
@@ -107,12 +110,12 @@ const AlbumDetail = () => {
   const isOwner = user.id === album.userId;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <CloudyShell activeTab="albums" onDataChanged={fetchAlbum}>
       <button
         onClick={() => navigate('/albums')}
-        className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 mb-6"
+        className="flex items-center space-x-2 text-slate-500 hover:text-slate-800 mb-5 text-sm font-medium"
       >
-        <ArrowLeft className="h-5 w-5" />
+        <ArrowLeft className="h-4 w-4" />
         <span>Back to Albums</span>
       </button>
 
@@ -289,7 +292,7 @@ const AlbumDetail = () => {
           )}
         </div>
       )}
-    </div>
+    </CloudyShell>
   );
 };
 

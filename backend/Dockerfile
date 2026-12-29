@@ -1,21 +1,23 @@
-FROM node:18-alpine
+FROM node:20-alpine AS dependencies
 
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Install dependencies
-RUN npm install --production
+FROM node:20-alpine AS runtime
 
-# Copy application files
-COPY . .
+ENV NODE_ENV=production
+WORKDIR /app
 
-# Create uploads directory
-RUN mkdir -p uploads
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node package*.json server.js ./
+COPY --chown=node:node config ./config
+COPY --chown=node:node middleware ./middleware
+COPY --chown=node:node models ./models
+COPY --chown=node:node routes ./routes
+COPY --chown=node:node utils ./utils
+RUN mkdir -p uploads && chown -R node:node uploads
 
-# Expose port
+USER node
 EXPOSE 5000
-
-# Start application
 CMD ["node", "server.js"]
